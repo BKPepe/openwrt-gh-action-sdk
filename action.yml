@@ -7,16 +7,22 @@ runs:
     - run: |
         echo "artifacts_dir=${ARTIFACTS_DIR:-$GITHUB_WORKSPACE}" >> "$GITHUB_OUTPUT"
         echo "feed_dir=${FEED_DIR:-$GITHUB_WORKSPACE}" >> "$GITHUB_OUTPUT"
+        echo "runner_uid=$(id -u)" >> "$GITHUB_OUTPUT"
+        echo "runner_gid=$(id -g)" >> "$GITHUB_OUTPUT"
       shell: bash
       id: inputs
     - run: sudo chown -R 1000:1000 ${{ steps.inputs.outputs.artifacts_dir }} ${{ steps.inputs.outputs.feed_dir }}
       shell: bash
+      if: runner.os == 'Linux'
+    -
+      name: Set up Docker on macOS
+      if: runner.os == 'macOS'
+      uses: douglascamata/setup-docker-macos-action@v1
+      with:
+        colima-additional-options: --arch ${{ env.COLIMA_ARCH }} --cpu ${{ env.COLIMA_CPU }} --memory ${{ env.COLIMA_MEMORY }}
     -
       name: Set up Docker QEMU
       uses: docker/setup-qemu-action@v4
-    -
-      name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4
     -
       name: Build Docker container image
       uses: docker/build-push-action@v7
@@ -29,8 +35,8 @@ runs:
         build-args: |
           CONTAINER
           ARCH
-        cache-to: type=gha,mode=max,scope=${{ env.CONTAINER }}-${{ env.ARCH }}
-        cache-from: type=gha,scope=${{ env.CONTAINER }}-${{ env.ARCH }}
+        cache-to: type=gha,mode=max,scope=${{ runner.os }}-${{ env.CONTAINER }}-${{ env.ARCH }}
+        cache-from: type=gha,scope=${{ runner.os }}-${{ env.CONTAINER }}-${{ env.ARCH }}
         load: true
 
     - run: |
@@ -52,9 +58,9 @@ runs:
           -v ${{ steps.inputs.outputs.feed_dir }}:/feed \
           sdk
       shell: bash
-    - run: sudo chown -R --reference=${{ steps.inputs.outputs.artifacts_dir }}/.. ${{ steps.inputs.outputs.artifacts_dir }}
+    - run: sudo chown -R ${{ steps.inputs.outputs.runner_uid }}:${{ steps.inputs.outputs.runner_gid }} ${{ steps.inputs.outputs.artifacts_dir }}
       shell: bash
       if: always()
-    - run: sudo chown -R --reference=${{ steps.inputs.outputs.feed_dir }}/.. ${{ steps.inputs.outputs.feed_dir }}
+    - run: sudo chown -R ${{ steps.inputs.outputs.runner_uid }}:${{ steps.inputs.outputs.runner_gid }} ${{ steps.inputs.outputs.feed_dir }}
       shell: bash
       if: always()

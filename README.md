@@ -1,7 +1,12 @@
 # OpenWrt GitHub Action SDK
 
 GitHub CI action to build packages via SDK using official OpenWrt SDK Docker
-containers. This is primary used to test build OpenWrt repositories but can
+containers. It works on both Linux and macOS GitHub runners.
+
+On Linux, it uses Docker directly. On macOS, it automatically provisions a
+Docker daemon via Colima.
+
+This is primarily used to test build OpenWrt repositories but can
 also be used for downstream projects maintaining their own package
 repositories.
 
@@ -20,10 +25,13 @@ on:
 
 jobs:
   build:
-    name: ${{ matrix.arch }} build
-    runs-on: ubuntu-latest
+    name: ${{ matrix.os }} / ${{ matrix.arch }} build
+    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
         arch:
           - x86_64
           - mips_24kc
@@ -70,3 +78,13 @@ The action reads a few env variables:
 * `NO_SHFMT_CHECK` disable check if init files are formated
 * `PACKAGES` (Optional) specify the list of packages (space separated) to be built
 * `V` changes the build verbosity level.
+* `COLIMA_ARCH` (macOS only) sets Colima VM architecture. Default: `x86_64`.
+* `COLIMA_CPU` (macOS only) sets Colima VM CPU count. Default: `4`.
+* `COLIMA_MEMORY` (macOS only) sets Colima VM memory in GiB. Default: `8`.
+
+## macOS notes
+
+* macOS runs can be slower due to virtualization.
+* If your SDK image supports arm64 and you want better performance on Apple
+  Silicon runners, set `COLIMA_ARCH=aarch64` or `COLIMA_ARCH=arm64` (depends
+  on your Colima version).
